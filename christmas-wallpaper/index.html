@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Christmas Snow Wallpaper</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #clock {
+    position: fixed; top: 6vh; left: 0; right: 0; text-align: center;
+    font-family: Georgia, "Times New Roman", serif; color: #fff;
+    text-shadow: 0 0 18px rgba(255,255,255,.55); pointer-events: none;
+  }
+  #time { font-size: 7vw; letter-spacing: .04em; }
+  #msg  { font-size: 2.2vw; opacity: .9; margin-top: .3em; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="snow"></canvas>
+<div id="clock"><div id="time"></div><div id="msg"></div></div>
+<script>
+const bg = document.getElementById('bg'), bctx = bg.getContext('2d');
+const sn = document.getElementById('snow'), ctx = sn.getContext('2d');
+let W, H, DPR, flakes = [], stars = [], lights = [], ground = [], t = 0;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  for (const c of [bg, sn]) { c.width = W * DPR; c.height = H * DPR; }
+  bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const n = Math.round(W * H / 5000);
+  flakes = Array.from({ length: n }, () => newFlake(true));
+  stars = Array.from({ length: 140 }, () => ({ x: rand(0, W), y: rand(0, H * .55), r: rand(.4, 1.6), p: rand(0, 6.28) }));
+  ground = new Float32Array(Math.ceil(W / 4) + 1);
+  buildTreeLights();
+}
+
+function newFlake(anywhere) {
+  const z = Math.random();               // depth: 0 far, 1 near
+  return { x: rand(0, W), y: anywhere ? rand(0, H) : rand(-40, -5),
+           r: .8 + z * 3.2, vy: .35 + z * 1.4, a: .35 + z * .6,
+           sway: rand(.5, 1.6), ph: rand(0, 6.28) };
+}
+
+// Tree geometry
+function tree() {
+  const s = Math.min(W, H) * .5;
+  return { cx: W * .78, base: H * .9, w: s * .55, h: s };
+}
+function buildTreeLights() {
+  lights = [];
+  const T = tree(), cols = ['#ff4d4d', '#ffd84d', '#4dff88', '#4db8ff', '#ff7bf0'];
+  for (let i = 0; i < 55; i++) {
+    const f = rand(.08, .95);                       // height fraction from top
+    const half = (T.w / 2) * f;
+    lights.push({ x: T.cx + rand(-half, half) * .85, y: T.base - T.h + f * T.h * .92,
+                  c: cols[i % cols.length], p: rand(0, 6.28) });
+  }
+}
+
+function drawBackground() {
+  const g = bctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#050b1f'); g.addColorStop(.6, '#132a5c'); g.addColorStop(1, '#2b4a86');
+  bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
+
+  for (const s of stars) {
+    bctx.globalAlpha = .4 + .6 * Math.abs(Math.sin(t * .02 + s.p));
+    bctx.fillStyle = '#fff'; bctx.beginPath(); bctx.arc(s.x, s.y, s.r, 0, 7); bctx.fill();
+  }
+  bctx.globalAlpha = 1;
+
+  // moon
+  const mx = W * .15, my = H * .18, mr = Math.min(W, H) * .06;
+  const mg = bctx.createRadialGradient(mx, my, mr * .2, mx, my, mr * 3);
+  mg.addColorStop(0, 'rgba(255,250,220,.35)'); mg.addColorStop(1, 'rgba(255,250,220,0)');
+  bctx.fillStyle = mg; bctx.fillRect(mx - mr * 3, my - mr * 3, mr * 6, mr * 6);
+  bctx.fillStyle = '#fffbe6'; bctx.beginPath(); bctx.arc(mx, my, mr, 0, 7); bctx.fill();
+
+  // hills
+  bctx.fillStyle = '#dfe8f7';
+  bctx.beginPath(); bctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 10) bctx.lineTo(x, H * .86 + Math.sin(x / 180) * 18 + Math.sin(x / 67) * 6);
+  bctx.lineTo(W, H); bctx.fill();
+
+  drawHouse(W * .32, H * .88);
+  drawTree();
+}
+
+function drawHouse(x, y) {
+  const s = Math.min(W, H) * .18;
+  bctx.fillStyle = '#5a2e1d'; bctx.fillRect(x, y - s * .7, s, s * .7);
+  bctx.fillStyle = '#f4f8ff';
+  bctx.beginPath(); bctx.moveTo(x - s * .12, y - s * .68); bctx.lineTo(x + s / 2, y - s * 1.15);
+  bctx.lineTo(x + s * 1.12, y - s * .68); bctx.fill();
+  const glow = .75 + .25 * Math.sin(t * .05);
+  bctx.fillStyle = `rgba(255,200,90,${glow})`;
+  bctx.fillRect(x + s * .15, y - s * .5, s * .22, s * .2);
+  bctx.fillRect(x + s * .63, y - s * .5, s * .22, s * .2);
+  bctx.fillStyle = '#3a1c10'; bctx.fillRect(x + s * .42, y - s * .32, s * .16, s * .32);
+}
+
+function drawTree() {
+  const T = tree();
+  bctx.fillStyle = '#4a2a14';
+  bctx.fillRect(T.cx - T.w * .06, T.base - T.h * .08, T.w * .12, T.h * .1);
+  for (let i = 0; i < 4; i++) {
+    const top = T.base - T.h + i * T.h * .2, bot = top + T.h * .38, half = T.w / 2 * (.45 + i * .18);
+    bctx.fillStyle = i % 2 ? '#0f5a2e' : '#137038';
+    bctx.beginPath(); bctx.moveTo(T.cx, top); bctx.lineTo(T.cx - half, bot); bctx.lineTo(T.cx + half, bot); bctx.fill();
+    bctx.fillStyle = 'rgba(255,255,255,.85)';     // snow edge
+    bctx.beginPath(); bctx.moveTo(T.cx - half, bot); bctx.lineTo(T.cx + half, bot);
+    bctx.lineTo(T.cx + half * .9, bot - 6); bctx.lineTo(T.cx - half * .9, bot - 6); bctx.fill();
+  }
+  for (const l of lights) {
+    const on = .35 + .65 * Math.max(0, Math.sin(t * .06 + l.p));
+    bctx.globalAlpha = on; bctx.fillStyle = l.c; bctx.shadowColor = l.c; bctx.shadowBlur = 12;
+    bctx.beginPath(); bctx.arc(l.x, l.y, 3.2, 0, 7); bctx.fill();
+  }
+  bctx.shadowBlur = 0; bctx.globalAlpha = 1;
+  // star on top
+  starShape(T.cx, T.base - T.h - 6, 14 + Math.sin(t * .05) * 2, '#ffe14d');
+}
+
+function starShape(x, y, r, c) {
+  bctx.fillStyle = c; bctx.shadowColor = c; bctx.shadowBlur = 25; bctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r;
+    bctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  bctx.fill(); bctx.shadowBlur = 0;
+}
+
+function drawSnow() {
+  ctx.clearRect(0, 0, W, H);
+  const wind = Math.sin(t * .003) * .6;
+  for (let i = 0; i < flakes.length; i++) {
+    const f = flakes[i];
+    f.y += f.vy; f.x += wind * f.vy + Math.sin(t * .01 * f.sway + f.ph) * .4;
+    if (f.x < -5) f.x = W + 5; if (f.x > W + 5) f.x = -5;
+    const gi = Math.max(0, Math.min(ground.length - 1, (f.x / 4) | 0));
+    if (f.y > H - ground[gi] - f.r && f.r > 2.5) {             // near flakes settle
+      if (ground[gi] < 40) ground[gi] += .25;
+      flakes[i] = newFlake(false); continue;
+    }
+    if (f.y > H + 5) { flakes[i] = newFlake(false); continue; }
+    ctx.globalAlpha = f.a; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // settled snow drift
+  ctx.fillStyle = '#f7faff'; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let i = 0; i < ground.length; i++) {
+    const s = (ground[Math.max(0, i - 1)] + ground[i] * 2 + ground[Math.min(ground.length - 1, i + 1)]) / 4;
+    ctx.lineTo(i * 4, H - s);
+  }
+  ctx.lineTo(W, H); ctx.fill();
+}
+
+function updateClock() {
+  const d = new Date();
+  document.getElementById('time').textContent =
+    d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const xmas = new Date(d.getFullYear(), 11, 25);
+  if (d > new Date(d.getFullYear(), 11, 26)) xmas.setFullYear(d.getFullYear() + 1);
+  const days = Math.ceil((xmas - d) / 864e5);
+  document.getElementById('msg').textContent =
+    days <= 0 || (d.getMonth() === 11 && d.getDate() === 25) ? 'Merry Christmas!' :
+    `${days} day${days === 1 ? '' : 's'} until Christmas`;
+}
+
+function loop() { t++; drawBackground(); drawSnow(); requestAnimationFrame(loop); }
+addEventListener('resize', resize);
+resize(); updateClock(); setInterval(updateClock, 10000); loop();
+</script>
+</body>
+</html>
